@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}KulaCare Admin &amp; Supervisor Portal{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/kulacare.css">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <div class="dash-shell">
+    <header class="dash-topbar">
+      <a href="{% url 'dashboard:index' %}" class="topbar-brand" style="color:#fff;text-decoration:none;">
+        <span class="brand-mark">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+        </span>
+        <span>KulaCare <span style="font-weight:500;opacity:0.85;font-size:0.9rem;">Admin Portal</span></span>
+      </a>
+      {% if user.is_authenticated %}
+        <div class="topbar-actions">
+          <span style="font-size:0.85rem;opacity:0.92;display:inline-flex;align-items:center;gap:6px;">
+            <strong>{{ user.full_name }}</strong>
+            <span class="pill" style="cursor:default;min-height:26px;padding:2px 9px;font-size:0.72rem;">{{ user.get_role_display }}</span>
+          </span>
+          <a href="{% url 'dashboard:logout' %}" class="pill" style="text-decoration:none;">Sign Out</a>
+        </div>
+      {% endif %}
+    </header>
+
+    <div class="dash-body">
+      {% if user.is_authenticated %}
+        {% with url_name=request.resolver_match.url_name %}
+        <aside class="dash-sidebar" aria-label="Portal Navigation">
+          <a href="{% url 'dashboard:index' %}" class="dash-nav-link {% if url_name == 'index' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>
+            </svg>
+            Overview
+          </a>
+          <a href="{% url 'dashboard:workers_list' %}" class="dash-nav-link {% if 'worker' in url_name %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/>
+            </svg>
+            Workers &amp; Users
+          </a>
+          <a href="{% url 'dashboard:facilities_list' %}" class="dash-nav-link {% if 'facilit' in url_name %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/>
+            </svg>
+            Clinics
+          </a>
+          <a href="{% url 'dashboard:villages_list' %}" class="dash-nav-link {% if 'village' in url_name %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/>
+            </svg>
+            Villages
+          </a>
+          <a href="{% url 'dashboard:referrals' %}" class="dash-nav-link {% if url_name == 'referrals' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+            </svg>
+            Referrals
+          </a>
+          <a href="{% url 'dashboard:audit_log' %}" class="dash-nav-link {% if url_name == 'audit_log' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+            </svg>
+            Audit Log
+          </a>
+          <a href="{% url 'dashboard:export_csv' %}" class="dash-nav-link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            Export CSV
+          </a>
+        </aside>
+        {% endwith %}
+      {% endif %}
+
+      <main class="dash-main">
+        {% if messages %}
+          {% for m in messages %}
+            <div class="alert-box alert-info">{{ m }}</div>
+          {% endfor %}
+        {% endif %}
+        {% block content %}{% endblock %}
+        <div class="disclaimer">
+          Academic prototype — student-adapted, not clinically validated. Patient Numbers are anonymised on Supervisor views.
+        </div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

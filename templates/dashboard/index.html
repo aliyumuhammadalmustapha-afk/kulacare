@@ -1,0 +1,169 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Clinic Overview — KulaCare{% endblock %}
+{% block extra_head %}
+  <script src="/static/js/vendor/chart.umd.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="section-kicker">Supervisory Analytics</div>
+    <h1>Clinic Activity &amp; Triage Overview</h1>
+  </div>
+  <a href="{% url 'dashboard:export_csv' %}" class="btn btn-primary btn-sm" style="width:auto;min-height:42px;">Download Anonymised CSV</a>
+</div>
+
+<!-- Filters -->
+<div class="card">
+  <form method="get" class="filter-bar">
+    <div class="field">
+      <label>Facility</label>
+      <select name="facility">
+        <option value="">All Facilities</option>
+        {% for f in facilities %}
+          <option value="{{ f.id }}" {% if selected_facility == f.id|stringformat:"s" %}selected{% endif %}>{{ f.name }} ({{ f.code }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>Village</label>
+      <select name="village">
+        <option value="">All Villages</option>
+        {% for v in villages %}
+          <option value="{{ v.id }}" {% if selected_village == v.id|stringformat:"s" %}selected{% endif %}>{{ v.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>Triage Level</label>
+      <select name="triage">
+        <option value="">All Levels</option>
+        <option value="RED" {% if selected_triage == "RED" %}selected{% endif %}>Red (Urgent)</option>
+        <option value="YELLOW" {% if selected_triage == "YELLOW" %}selected{% endif %}>Yellow (Clinic)</option>
+        <option value="GREEN" {% if selected_triage == "GREEN" %}selected{% endif %}>Green (Home)</option>
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm" style="width:auto;min-width:110px;min-height:46px;">Filter</button>
+    <a href="{% url 'dashboard:index' %}" class="btn btn-ghost" style="min-height:46px;">Reset</a>
+  </form>
+</div>
+
+<!-- KPI Cards -->
+<div class="dash-kpis">
+  <div class="kpi-box"><div class="kpi-value">{{ kpis.total }}</div><div class="kpi-label">Total Visits</div></div>
+  <div class="kpi-box kpi-red"><div class="kpi-value" style="color:var(--red-bright);">{{ kpis.red }}</div><div class="kpi-label">Red (Urgent)</div></div>
+  <div class="kpi-box kpi-yellow"><div class="kpi-value" style="color:var(--yellow-bright);">{{ kpis.yellow }}</div><div class="kpi-label">Yellow (Clinic)</div></div>
+  <div class="kpi-box kpi-green"><div class="kpi-value" style="color:var(--green-bright);">{{ kpis.green }}</div><div class="kpi-label">Green (Home)</div></div>
+  <div class="kpi-box kpi-slate"><div class="kpi-value">{{ kpis.referrals }}</div><div class="kpi-label">Referrals</div></div>
+</div>
+
+<!-- Charts -->
+<div class="dash-charts">
+  <div class="card">
+    <h3>Visits by Triage Level</h3>
+    <canvas id="triageChart" height="200"></canvas>
+  </div>
+  <div class="card">
+    <h3>Visits by Village</h3>
+    <canvas id="villageChart" height="200"></canvas>
+  </div>
+</div>
+
+<!-- Health Workers Table (UC10) -->
+<div class="card">
+  <h2>Health Workers (Click a Worker to View All Triages)</h2>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Health Worker</th>
+          <th>Clinic</th>
+          <th>Device</th>
+          <th>Villages</th>
+          <th>Total</th>
+          <th>Red</th>
+          <th>Yellow</th>
+          <th>Green</th>
+          <th>Last Synced</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for w in workers %}
+        <tr>
+          <td><strong>{{ w.full_name }}</strong><br><span class="muted" style="font-size:0.8rem;">{{ w.email }}</span></td>
+          <td>{{ w.facility.name|default:"—" }}</td>
+          <td><span class="badge badge-neutral">{{ w.device_code|default:"—" }}</span></td>
+          <td>{% for v in w.villages.all %}{{ v.name }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</td>
+          <td><strong>{{ w.total_visits }}</strong></td>
+          <td><span class="badge badge-RED">{{ w.red_visits }}</span></td>
+          <td><span class="badge badge-YELLOW">{{ w.yellow_visits }}</span></td>
+          <td><span class="badge badge-GREEN">{{ w.green_visits }}</span></td>
+          <td>{{ w.last_synced_at|date:"Y-m-d H:i"|default:"Never" }}</td>
+          <td><a href="{% url 'dashboard:worker_detail' w.pk %}" style="color:var(--primary);font-weight:700;">View Detail &rarr;</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="10" class="muted">No health workers found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Recent Visits Table (Anonymised Patient Numbers) -->
+<div class="card">
+  <h2>Recent Synced Visits (Anonymised)</h2>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Patient #</th>
+          <th>Triage</th>
+          <th>Health Worker</th>
+          <th>Village</th>
+          <th>Rule Set</th>
+          <th>Override</th>
+          <th>Recorded (Device)</th>
+          <th>Synced (Server)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for v in recent_visits %}
+        <tr>
+          <td><strong class="mono">{{ v.patient.patient_number }}</strong></td>
+          <td><span class="badge badge-{{ v.final_triage_level }}">{{ v.final_triage_level }}</span></td>
+          <td><a href="{% url 'dashboard:worker_detail' v.health_worker.pk %}" style="color:var(--primary);">{{ v.health_worker.full_name }}</a></td>
+          <td>{{ v.village.name }}</td>
+          <td>{{ v.rule_set_version }}</td>
+          <td>{% if v.is_overridden %}Yes ({{ v.system_triage_level }} &rarr; {{ v.final_triage_level }}){% else %}No{% endif %}</td>
+          <td>{{ v.recorded_at_device|date:"Y-m-d H:i" }}</td>
+          <td>{{ v.synced_at|date:"Y-m-d H:i" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="muted">No synced visits yet. Complete an offline visit on /app/ and sync!</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{{ chart_data|json_script:"chart-data" }}
+<script>
+  const cd = JSON.parse(document.getElementById("chart-data").textContent);
+  new Chart(document.getElementById("triageChart"), {
+    type: "doughnut",
+    data: {
+      labels: ["Green (Home)", "Yellow (Clinic)", "Red (Urgent)"],
+      datasets: [{ data: cd.triage, backgroundColor: ["#16A34A", "#D97706", "#DC2626"], borderWidth: 2, borderColor: "#FFFFFF" }]
+    },
+    options: { responsive: true, cutout: "62%", plugins: { legend: { position: "bottom", labels: { usePointStyle: true, padding: 16 } } } }
+  });
+  new Chart(document.getElementById("villageChart"), {
+    type: "bar",
+    data: {
+      labels: cd.village_labels,
+      datasets: [{ label: "Visits", data: cd.village_counts, backgroundColor: "#0F766E", borderRadius: 6, maxBarThickness: 44 }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: "#F1F5F9" } }, x: { grid: { display: false } } } }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{% if facility %}Edit Clinic{% else %}Add Clinic{% endif %} — KulaCare Admin{% endblock %}
+{% block content %}
+<div style="margin-bottom:12px;">
+  <a href="{% url 'dashboard:facilities_list' %}" style="color:var(--primary);font-weight:600;text-decoration:none;">&larr; Back to Clinics</a>
+</div>
+
+<div class="card" style="max-width:680px;">
+  <h1>{% if facility %}Edit Clinic{% else %}Add New Clinic{% endif %}</h1>
+  {% if error %}
+    <div class="alert-box alert-error">{{ error }}</div>
+  {% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+    <div class="form-grid">
+      <div class="field">
+        <label for="code">Clinic Code *</label>
+        <input id="code" name="code" type="text" maxlength="10" required placeholder="e.g., KAT" value="{{ facility.code|default:'' }}">
+      </div>
+      <div class="field">
+        <label for="name">Clinic Name *</label>
+        <input id="name" name="name" type="text" required placeholder="e.g., Katsina Central PHC" value="{{ facility.name|default:'' }}">
+      </div>
+      <div class="field">
+        <label for="lga">LGA *</label>
+        <input id="lga" name="lga" type="text" required placeholder="e.g., Katsina" value="{{ facility.lga|default:'' }}">
+      </div>
+      <div class="field">
+        <label for="state">State *</label>
+        <input id="state" name="state" type="text" required placeholder="e.g., Katsina" value="{{ facility.state|default:'' }}">
+      </div>
+    </div>
+
+    <div class="action-group" style="margin-top:18px;">
+      <button type="submit" class="btn" style="background:var(--primary);color:#fff;">
+        {% if facility %}Save Changes{% else %}Create Clinic{% endif %}
+      </button>
+      <a href="{% url 'dashboard:facilities_list' %}" class="btn btn-secondary" style="width:auto;">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

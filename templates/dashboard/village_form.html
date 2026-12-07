@@ -1,0 +1,38 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{% if village %}Edit Village{% else %}Add Village{% endif %} — KulaCare Admin{% endblock %}
+{% block content %}
+<div style="margin-bottom:12px;">
+  <a href="{% url 'dashboard:villages_list' %}" style="color:var(--primary);font-weight:600;text-decoration:none;">&larr; Back to Villages</a>
+</div>
+
+<div class="card" style="max-width:620px;">
+  <h1>{% if village %}Edit Village{% else %}Add New Village{% endif %}</h1>
+  {% if error %}
+    <div class="alert-box alert-error">{{ error }}</div>
+  {% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+    <div class="field">
+      <label for="facility">Clinic *</label>
+      <select id="facility" name="facility" required>
+        <option value="">Select a clinic...</option>
+        {% for f in facilities %}
+          <option value="{{ f.id }}" {% if village and village.facility_id == f.id %}selected{% endif %}>{{ f.name }} ({{ f.code }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="name">Village Name *</label>
+      <input id="name" name="name" type="text" required placeholder="e.g., Kofar Sauri" value="{{ village.name|default:'' }}">
+    </div>
+
+    <div class="action-group" style="margin-top:16px;">
+      <button type="submit" class="btn" style="background:var(--primary);color:#fff;">
+        {% if village %}Save Changes{% else %}Create Village{% endif %}
+      </button>
+      <a href="{% url 'dashboard:villages_list' %}" class="btn btn-secondary" style="width:auto;">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

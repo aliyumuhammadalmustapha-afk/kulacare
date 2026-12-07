@@ -1,0 +1,531 @@
+{
+  "version": "imci-child-2014-v1.0",
+  "source": "WHO Integrated Management of Childhood Illness (IMCI) Chart Booklet (2014), ISBN 978-92-4-150682-3",
+  "disclaimer": "Academic prototype — student-adapted, not clinically validated. Not for real patient care.",
+  "scope": "All Ages Community Primary Care (WHO IMCI Under-5 + Adolescent, Adult & Maternal Triage)",
+  "rules": [
+    {
+      "id": "AGE-001",
+      "category": "age_guard",
+      "level": "RED",
+      "label_key": "rule.age_001.label",
+      "suggestion_key": "rule.age_001.suggestion",
+      "citation": "WHO IMCI 2014: Sick Young Infant (<2 months) separate protocol",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "age_months", "op": "lt", "value": 2 }
+      ]
+    },
+    {
+      "id": "GDS-001",
+      "category": "general_danger_signs",
+      "level": "RED",
+      "label_key": "rule.gds_001.label",
+      "suggestion_key": "rule.gds.suggestion",
+      "citation": "WHO IMCI 2014: Check for General Danger Signs (2m-5y)",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "danger_signs.unable_to_drink", "op": "eq", "value": true }
+      ]
+    },
+    {
+      "id": "GDS-002",
+      "category": "general_danger_signs",
+      "level": "RED",
+      "label_key": "rule.gds_002.label",
+      "suggestion_key": "rule.gds.suggestion",
+      "citation": "WHO IMCI 2014: Check for General Danger Signs (2m-5y)",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "danger_signs.vomits_everything", "op": "eq", "value": true }
+      ]
+    },
+    {
+      "id": "GDS-003",
+      "category": "general_danger_signs",
+      "level": "RED",
+      "label_key": "rule.gds_003.label",
+      "suggestion_key": "rule.gds.suggestion",
+      "citation": "WHO IMCI 2014: Check for General Danger Signs (2m-5y)",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "danger_signs.convulsions_history", "op": "eq", "value": true }
+      ]
+    },
+    {
+      "id": "GDS-004",
+      "category": "general_danger_signs",
+      "level": "RED",
+      "label_key": "rule.gds_004.label",
+      "suggestion_key": "rule.gds.suggestion",
+      "citation": "WHO IMCI 2014: Check for General Danger Signs (2m-5y)",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "danger_signs.lethargic_unconscious", "op": "eq", "value": true }
+      ]
+    },
+    {
+      "id": "GDS-005",
+      "category": "general_danger_signs",
+      "level": "RED",
+      "label_key": "rule.gds_005.label",
+      "suggestion_key": "rule.gds.suggestion",
+      "citation": "WHO IMCI 2014: Check for General Danger Signs (2m-5y)",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "danger_signs.convulsing_now", "op": "eq", "value": true }
+      ]
+    },
+    {
+      "id": "RSP-001",
+      "category": "cough_breathing",
+      "level": "RED",
+      "label_key": "rule.rsp_001.label",
+      "suggestion_key": "rule.rsp_001.suggestion",
+      "citation": "WHO IMCI 2014: Cough or Difficult Breathing (Pink row)",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "symptoms.has_cough", "op": "eq", "value": true },
+        { "field": "symptoms.stridor", "op": "eq", "value": true }
+      ]
+    },
+    {
+      "id": "RSP-002",
+      "category": "cough_breathing",
+      "level": "YELLOW",
+      "label_key": "rule.rsp_002.label",
+      "suggestion_key": "rule.rsp_002.suggestion",
+      "citation": "WHO IMCI 2014: Cough or Difficult Breathing (Yellow row, 2014 revision)",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "symptoms.has_cough", "op": "eq", "value": true },
+        { "field": "symptoms.chest_indrawing", "op": "eq", "value": true }
+      ]
+    },
+    {
+      "id": "RSP-003A",
+      "category": "cough_breathing",
+      "level": "YELLOW",
+      "label_key": "rule.rsp_003a.label",
+      "suggestion_key": "rule.rsp_003.suggestion",
+      "citation": "WHO IMCI 2014: Fast breathing 2-11 months (>=50 breaths/min)",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "symptoms.has_cough", "op": "eq", "value": true },
+        { "field": "age_months", "op": "gte", "value": 2 },
+        { "field": "age_months", "op": "lt", "value": 12 },
+        { "field": "resp_rate", "op": "gte", "value": 50 }
+      ]
+    },
+    {
+      "id": "RSP-003B",
+      "category": "cough_breathing",
+      "level": "YELLOW",
+      "label_key": "rule.rsp_003b.label",
+      "suggestion_key": "rule.rsp_003.suggestion",
+      "citation": "WHO IMCI 2014: Fast breathing 12-59 months (>=40 breaths/min)",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "symptoms.has_cough", "op": "eq", "value": true },
+        { "field": "age_months", "op": "gte", "value": 12 },
+        { "field": "age_months", "op": "lt", "value": 60 },
+        { "field": "resp_rate", "op": "gte", "value": 40 }
+      ]
+    },
+    {
+      "id": "RSP-004",
+      "category": "cough_breathing",
+      "level": "YELLOW",
+      "label_key": "rule.rsp_004.label",
+      "suggestion_key": "rule.rsp_004.suggestion",
+      "citation": "WHO IMCI 2014: Cough >=14 days (assess for TB/asthma)",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "symptoms.has_cough", "op": "eq", "value": true },
+        { "field": "symptoms.cough_days", "op": "gte", "value": 14 }
+      ]
+    },
+    {
+      "id": "DIA-001",
+      "category": "diarrhoea",
+      "level": "RED",
+      "label_key": "rule.dia_001.label",
+      "suggestion_key": "rule.dia_001.suggestion",
+      "citation": "WHO IMCI 2014: Diarrhoea - Severe Dehydration (Pink row, >=2 signs)",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "symptoms.has_diarrhoea", "op": "eq", "value": true },
+        {
+          "op": "count_gte",
+          "threshold": 2,
+          "checks": [
+            { "field": "danger_signs.lethargic_unconscious", "op": "eq", "value": true },
+            { "field": "symptoms.sunken_eyes", "op": "eq", "value": true },
+            { "field": "symptoms.drinking_poorly", "op": "eq", "value": true },
+            { "field": "symptoms.skin_pinch", "op": "eq", "value": "very_slow" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "DIA-003",
+      "category": "diarrhoea",
+      "level": "YELLOW",
+      "label_key": "rule.dia_003.label",
+      "suggestion_key": "rule.dia_003.suggestion",
+      "citation": "WHO IMCI 2014: Diarrhoea - Some Dehydration (Yellow row, >=2 signs)",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "symptoms.has_diarrhoea", "op": "eq", "value": true },
+        {
+          "op": "count_gte",
+          "threshold": 2,
+          "checks": [
+            { "field": "symptoms.restless_irritable", "op": "eq", "value": true },
+            { "field": "symptoms.sunken_eyes", "op": "eq", "value": true },
+            { "field": "symptoms.drinks_eagerly", "op": "eq", "value": true },
+            { "field": "symptoms.skin_pinch", "op": "eq", "value": "slow" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "DIA-002",
+      "category": "diarrhoea",
+      "level": "RED",
+      "label_key": "rule.dia_002.label",
+      "suggestion_key": "rule.dia_002.suggestion",
+      "citation": "WHO IMCI 2014: Severe Persistent Diarrhoea (>=14 days + dehydration)",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "symptoms.has_diarrhoea", "op": "eq", "value": true },
+        { "field": "symptoms.diarrhoea_days", "op": "gte", "value": 14 },
+        { "op": "any_fired", "rule_ids": ["DIA-001", "DIA-003"] }
+      ]
+    },
+    {
+      "id": "DIA-004",
+      "category": "diarrhoea",
+      "level": "YELLOW",
+      "label_key": "rule.dia_004.label",
+      "suggestion_key": "rule.dia_004.suggestion",
+      "citation": "WHO IMCI 2014: Persistent Diarrhoea (>=14 days, no dehydration)",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "symptoms.has_diarrhoea", "op": "eq", "value": true },
+        { "field": "symptoms.diarrhoea_days", "op": "gte", "value": 14 },
+        { "op": "none_fired", "rule_ids": ["DIA-001", "DIA-003"] }
+      ]
+    },
+    {
+      "id": "DIA-005",
+      "category": "diarrhoea",
+      "level": "YELLOW",
+      "label_key": "rule.dia_005.label",
+      "suggestion_key": "rule.dia_005.suggestion",
+      "citation": "WHO IMCI 2014: Dysentery (blood in stool)",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "symptoms.has_diarrhoea", "op": "eq", "value": true },
+        { "field": "symptoms.blood_in_stool", "op": "eq", "value": true }
+      ]
+    },
+    {
+      "id": "FEV-001",
+      "category": "fever",
+      "level": "RED",
+      "label_key": "rule.fev_001.label",
+      "suggestion_key": "rule.fev_001.suggestion",
+      "citation": "WHO IMCI 2014: Fever (High Malaria Risk) - Very Severe Febrile Disease",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "has_fever_effective", "op": "eq", "value": true },
+        { "field": "symptoms.stiff_neck", "op": "eq", "value": true }
+      ]
+    },
+    {
+      "id": "FEV-002",
+      "category": "fever",
+      "level": "YELLOW",
+      "label_key": "rule.fev_002.label",
+      "suggestion_key": "rule.fev_002.suggestion",
+      "citation": "WHO IMCI 2014: Fever (High Malaria Risk) - Malaria (Yellow row)",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "has_fever_effective", "op": "eq", "value": true },
+        { "field": "symptoms.malaria_rdt", "op": "in", "value": ["positive", "not_done"] }
+      ]
+    },
+    {
+      "id": "FEV-003",
+      "category": "fever",
+      "level": "YELLOW",
+      "label_key": "rule.fev_003.label",
+      "suggestion_key": "rule.fev_003.suggestion",
+      "citation": "WHO IMCI 2014: Fever lasting >=7 days",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "has_fever_effective", "op": "eq", "value": true },
+        { "field": "symptoms.fever_days", "op": "gte", "value": 7 }
+      ]
+    },
+    {
+      "id": "ADT-GDS-001",
+      "category": "general_danger_signs",
+      "level": "RED",
+      "label_key": "rule.adt_gds_001.label",
+      "suggestion_key": "rule.adt_gds.suggestion",
+      "citation": "WHO IMAI Primary Care Triage: Severe chest pain / cardiac emergency",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "age_months", "op": "gte", "value": 60 },
+        { "field": "danger_signs.chest_pain", "op": "eq", "value": true }
+      ]
+    },
+    {
+      "id": "ADT-GDS-002",
+      "category": "general_danger_signs",
+      "level": "RED",
+      "label_key": "rule.adt_gds_002.label",
+      "suggestion_key": "rule.adt_gds.suggestion",
+      "citation": "WHO IMAI Primary Care Triage: Severe respiratory distress",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "age_months", "op": "gte", "value": 60 },
+        { "field": "danger_signs.severe_breathing", "op": "eq", "value": true }
+      ]
+    },
+    {
+      "id": "ADT-GDS-003",
+      "category": "general_danger_signs",
+      "level": "RED",
+      "label_key": "rule.adt_gds_003.label",
+      "suggestion_key": "rule.adt_gds.suggestion",
+      "citation": "WHO IMAI Primary Care Triage: Severe bleeding or major trauma",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "age_months", "op": "gte", "value": 60 },
+        { "field": "danger_signs.severe_bleeding", "op": "eq", "value": true }
+      ]
+    },
+    {
+      "id": "ADT-RSP-001",
+      "category": "cough_breathing",
+      "level": "RED",
+      "label_key": "rule.adt_rsp_001.label",
+      "suggestion_key": "rule.adt_rsp_001.suggestion",
+      "citation": "WHO IMAI Primary Care Triage: Fast breathing >=30/min (5+ years)",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "age_months", "op": "gte", "value": 60 },
+        { "field": "resp_rate", "op": "gte", "value": 30 }
+      ]
+    },
+    {
+      "id": "ADT-RSP-002",
+      "category": "cough_breathing",
+      "level": "YELLOW",
+      "label_key": "rule.adt_rsp_002.label",
+      "suggestion_key": "rule.rsp_003.suggestion",
+      "citation": "WHO IMAI Primary Care Triage: Cough with elevated breathing rate (24–29/min)",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "age_months", "op": "gte", "value": 60 },
+        { "field": "symptoms.has_cough", "op": "eq", "value": true },
+        { "field": "resp_rate", "op": "gte", "value": 24 },
+        { "field": "resp_rate", "op": "lt", "value": 30 }
+      ]
+    },
+    {
+      "id": "ADT-BP-001",
+      "category": "vitals",
+      "level": "RED",
+      "label_key": "rule.adt_bp_001.label",
+      "suggestion_key": "rule.adt_bp_001.suggestion",
+      "citation": "WHO HEARTS Hypertension Protocol: Severe Hypertension (>=180/120 mmHg)",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "age_months", "op": "gte", "value": 144 },
+        {
+          "op": "count_gte",
+          "threshold": 1,
+          "checks": [
+            { "field": "bp_systolic", "op": "gte", "value": 180 },
+            { "field": "bp_diastolic", "op": "gte", "value": 120 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADT-BP-002",
+      "category": "vitals",
+      "level": "YELLOW",
+      "label_key": "rule.adt_bp_002.label",
+      "suggestion_key": "rule.adt_bp_002.suggestion",
+      "citation": "WHO HEARTS Hypertension Protocol: Elevated Blood Pressure (>=140/90 mmHg)",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "age_months", "op": "gte", "value": 144 },
+        { "op": "none_fired", "rule_ids": ["ADT-BP-001"] },
+        {
+          "op": "count_gte",
+          "threshold": 1,
+          "checks": [
+            { "field": "bp_systolic", "op": "gte", "value": 140 },
+            { "field": "bp_diastolic", "op": "gte", "value": 90 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "MAT-001",
+      "category": "maternal",
+      "level": "RED",
+      "label_key": "rule.mat_001.label",
+      "suggestion_key": "rule.mat_urgent.suggestion",
+      "citation": "WHO IMPAC Pregnancy Care: Vaginal bleeding in pregnancy",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "sex", "op": "eq", "value": "F" },
+        { "field": "age_months", "op": "gte", "value": 144 },
+        { "field": "symptoms.is_pregnant", "op": "eq", "value": true },
+        { "field": "symptoms.vaginal_bleeding", "op": "eq", "value": true }
+      ]
+    },
+    {
+      "id": "MAT-002",
+      "category": "maternal",
+      "level": "RED",
+      "label_key": "rule.mat_002.label",
+      "suggestion_key": "rule.mat_urgent.suggestion",
+      "citation": "WHO IMPAC Pregnancy Care: Possible Pre-eclampsia / Eclampsia warning signs",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "sex", "op": "eq", "value": "F" },
+        { "field": "age_months", "op": "gte", "value": 144 },
+        { "field": "symptoms.is_pregnant", "op": "eq", "value": true },
+        { "field": "symptoms.preeclampsia_signs", "op": "eq", "value": true }
+      ]
+    },
+    {
+      "id": "MAT-003",
+      "category": "maternal",
+      "level": "RED",
+      "label_key": "rule.mat_003.label",
+      "suggestion_key": "rule.mat_urgent.suggestion",
+      "citation": "WHO IMPAC Pregnancy Care: Reduced or absent fetal movement",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "sex", "op": "eq", "value": "F" },
+        { "field": "age_months", "op": "gte", "value": 144 },
+        { "field": "symptoms.is_pregnant", "op": "eq", "value": true },
+        { "field": "symptoms.reduced_fetal_movement", "op": "eq", "value": true }
+      ]
+    },
+    {
+      "id": "MAT-004",
+      "category": "maternal",
+      "level": "RED",
+      "label_key": "rule.mat_004.label",
+      "suggestion_key": "rule.mat_urgent.suggestion",
+      "citation": "WHO IMPAC Pregnancy Care: Fever or severe abdominal pain in pregnancy",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "sex", "op": "eq", "value": "F" },
+        { "field": "age_months", "op": "gte", "value": 144 },
+        { "field": "symptoms.is_pregnant", "op": "eq", "value": true },
+        {
+          "op": "count_gte",
+          "threshold": 1,
+          "checks": [
+            { "field": "has_fever_effective", "op": "eq", "value": true },
+            { "field": "symptoms.severe_abdominal_pain", "op": "eq", "value": true }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "MAT-005",
+      "category": "maternal",
+      "level": "YELLOW",
+      "label_key": "rule.mat_005.label",
+      "suggestion_key": "rule.mat_005.suggestion",
+      "citation": "WHO Antenatal Care Guidelines: Routine pregnancy review at PHC",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "sex", "op": "eq", "value": "F" },
+        { "field": "age_months", "op": "gte", "value": 144 },
+        { "field": "symptoms.is_pregnant", "op": "eq", "value": true },
+        { "op": "none_fired", "rule_ids": ["MAT-001", "MAT-002", "MAT-003", "MAT-004"] }
+      ]
+    },
+    {
+      "id": "FEM-001",
+      "category": "womens_health",
+      "level": "RED",
+      "label_key": "rule.fem_001.label",
+      "suggestion_key": "rule.fem_001.suggestion",
+      "citation": "WHO Primary Care Triage: Heavy abnormal vaginal bleeding",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "sex", "op": "eq", "value": "F" },
+        { "field": "age_months", "op": "gte", "value": 144 },
+        { "field": "symptoms.is_pregnant", "op": "neq", "value": true },
+        { "field": "symptoms.vaginal_bleeding", "op": "eq", "value": true }
+      ]
+    },
+    {
+      "id": "MAL-001",
+      "category": "mens_health",
+      "level": "RED",
+      "label_key": "rule.mal_001.label",
+      "suggestion_key": "rule.mal_001.suggestion",
+      "citation": "WHO Primary Care Emergency Triage: Acute scrotal/groin pain or swelling",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "sex", "op": "eq", "value": "M" },
+        { "field": "age_months", "op": "gte", "value": 144 },
+        { "field": "symptoms.scrotal_pain_swelling", "op": "eq", "value": true }
+      ]
+    },
+    {
+      "id": "GEN-001",
+      "category": "general_symptoms",
+      "level": "RED",
+      "label_key": "rule.gen_001.label",
+      "suggestion_key": "rule.gen_001.suggestion",
+      "citation": "WHO IMAI Primary Care Triage: Acute severe abdominal pain",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "age_months", "op": "gte", "value": 60 },
+        { "field": "symptoms.severe_abdominal_pain", "op": "eq", "value": true }
+      ]
+    },
+    {
+      "id": "GEN-002",
+      "category": "general_symptoms",
+      "level": "YELLOW",
+      "label_key": "rule.gen_002.label",
+      "suggestion_key": "rule.gen_002.suggestion",
+      "citation": "WHO Primary Care Triage: Urinary tract symptoms",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "age_months", "op": "gte", "value": 60 },
+        { "field": "symptoms.urinary_symptoms", "op": "eq", "value": true }
+      ]
+    },
+    {
+      "id": "GEN-003",
+      "category": "general_symptoms",
+      "level": "YELLOW",
+      "label_key": "rule.gen_003.label",
+      "suggestion_key": "rule.gen_003.suggestion",
+      "citation": "WHO Primary Care Triage: Wound or injury with signs of infection",
+      "status": "student-adapted, not clinically validated",
+      "all": [
+        { "field": "age_months", "op": "gte", "value": 60 },
+        { "field": "symptoms.wound_infection", "op": "eq", "value": true }
+      ]
+    }
+  ]
+}

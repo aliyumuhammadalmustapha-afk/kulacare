@@ -1,0 +1,65 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Workers &amp; Users — KulaCare Admin{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+  <h1 style="margin:0;">Health Workers &amp; Admin Accounts</h1>
+  <a href="{% url 'dashboard:worker_create' %}" class="btn btn-sm" style="background:var(--primary);color:#fff;">+ Add User / Worker</a>
+</div>
+
+<div class="card">
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Name &amp; Email</th>
+          <th>Role</th>
+          <th>Clinic</th>
+          <th>Device</th>
+          <th>Villages</th>
+          <th>Visits</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td>
+            <strong>{{ u.full_name }}</strong><br>
+            <span class="muted" style="font-size:0.82rem;">{{ u.email }}</span>
+          </td>
+          <td><span class="badge badge-neutral">{{ u.get_role_display }}</span></td>
+          <td>{{ u.facility.name|default:"—" }}</td>
+          <td>{{ u.device_code|default:"—" }}</td>
+          <td>{% for v in u.villages.all %}{{ v.name }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</td>
+          <td><strong>{{ u.total_visits }}</strong></td>
+          <td>
+            {% if u.is_active %}
+              <span class="badge badge-GREEN">Active</span>
+            {% else %}
+              <span class="badge badge-RED">Inactive</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="action-group">
+              {% if u.role == "HEALTH_WORKER" %}
+                <a href="{% url 'dashboard:worker_detail' u.pk %}" class="btn btn-sm" style="background:var(--primary-light);color:var(--primary-hover);">Triages</a>
+              {% endif %}
+              <a href="{% url 'dashboard:worker_edit' u.pk %}" class="btn btn-sm btn-secondary">Edit</a>
+              {% if u.pk != user.pk %}
+                <form method="post" action="{% url 'dashboard:worker_delete' u.pk %}" onsubmit="return confirm('Delete account {{ u.full_name }}?');" style="margin:0;">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="muted">No users found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

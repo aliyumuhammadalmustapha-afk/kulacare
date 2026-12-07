@@ -1,0 +1,49 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Clinics — KulaCare Admin{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+  <h1 style="margin:0;">Clinics (Facilities)</h1>
+  <a href="{% url 'dashboard:facility_create' %}" class="btn btn-sm" style="background:var(--primary);color:#fff;">+ Add Clinic</a>
+</div>
+
+<div class="card">
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Clinic Name</th>
+          <th>LGA</th>
+          <th>State</th>
+          <th>Villages</th>
+          <th>Health Workers</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in facilities %}
+        <tr>
+          <td><span class="badge badge-neutral">{{ f.code }}</span></td>
+          <td><strong>{{ f.name }}</strong></td>
+          <td>{{ f.lga }}</td>
+          <td>{{ f.state }}</td>
+          <td>{{ f.village_count }}</td>
+          <td>{{ f.worker_count }}</td>
+          <td>
+            <div class="action-group">
+              <a href="{% url 'dashboard:facility_edit' f.pk %}" class="btn btn-sm btn-secondary">Edit</a>
+              <form method="post" action="{% url 'dashboard:facility_delete' f.pk %}" onsubmit="return confirm('Delete clinic {{ f.name }}? This will also remove its villages.');" style="margin:0;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="muted">No clinics registered yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

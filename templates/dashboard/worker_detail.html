@@ -1,0 +1,109 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ worker.full_name }} — Worker Detail{% endblock %}
+{% block content %}
+<div class="page-header">
+  <a href="{% url 'dashboard:workers_list' %}" class="btn btn-ghost btn-sm">&larr; Back to Workers</a>
+  <a href="{% url 'dashboard:worker_edit' worker.pk %}" class="btn btn-primary btn-sm" style="width:auto;">Edit Worker</a>
+</div>
+
+<div class="card card-hero">
+  <div class="section-kicker">Health Worker Performance</div>
+  <h1>{{ worker.full_name }}</h1>
+  <p class="muted" style="margin:0;">
+    <strong>Email:</strong> {{ worker.email }} ·
+    <strong>Clinic:</strong> {{ worker.facility.name|default:"—" }} ({{ worker.facility.code|default:"—" }}) ·
+    <strong>Device:</strong> <span class="mono">{{ worker.device_code|default:"—" }}</span> ·
+    <strong>Last Synced:</strong> {{ worker.last_synced_at|date:"Y-m-d H:i"|default:"Never" }}
+  </p>
+  <p class="muted" style="margin:8px 0 0;">
+    <strong>Assigned Villages:</strong>
+    {% for v in worker.villages.all %}
+      <span class="badge badge-neutral">{{ v.name }}</span>
+    {% empty %}
+      None assigned
+    {% endfor %}
+  </p>
+</div>
+
+<!-- Counts by Triage Level -->
+<div class="dash-kpis">
+  <div class="kpi-box"><div class="kpi-value">{{ level_counts.total }}</div><div class="kpi-label">Total Triages</div></div>
+  <div class="kpi-box kpi-red"><div class="kpi-value" style="color:var(--red-bright);">{{ level_counts.red }}</div><div class="kpi-label">Red</div></div>
+  <div class="kpi-box kpi-yellow"><div class="kpi-value" style="color:var(--yellow-bright);">{{ level_counts.yellow }}</div><div class="kpi-label">Yellow</div></div>
+  <div class="kpi-box kpi-green"><div class="kpi-value" style="color:var(--green-bright);">{{ level_counts.green }}</div><div class="kpi-label">Green</div></div>
+  <div class="kpi-box kpi-slate"><div class="kpi-value">{{ level_counts.overrides }}</div><div class="kpi-label">Overrides</div></div>
+</div>
+
+<!-- Counts by Village -->
+<div class="card">
+  <h2>Triage Breakdown by Village</h2>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>Village</th><th>Total</th><th>Red</th><th>Yellow</th><th>Green</th></tr>
+      </thead>
+      <tbody>
+        {% for row in village_counts %}
+        <tr>
+          <td><strong>{{ row.village__name }}</strong></td>
+          <td>{{ row.total }}</td>
+          <td><span class="badge badge-RED">{{ row.red }}</span></td>
+          <td><span class="badge badge-YELLOW">{{ row.yellow }}</span></td>
+          <td><span class="badge badge-GREEN">{{ row.green }}</span></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="muted">No visits recorded by this worker yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Every Triage Performed -->
+<div class="card">
+  <h2>Every Triage Performed ({{ level_counts.total }})</h2>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Patient # (Anonymised)</th>
+          <th>Village</th>
+          <th>Triage Level</th>
+          <th>Fired Rules ("Why?")</th>
+          <th>Override</th>
+          <th>Rule Set</th>
+          <th>Recorded (Device)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for v in visits %}
+        <tr>
+          <td><strong>{{ v.patient.patient_number }}</strong></td>
+          <td>{{ v.village.name }}</td>
+          <td><span class="badge badge-{{ v.final_triage_level }}">{{ v.final_triage_level }}</span></td>
+          <td>
+            {% for r in v.fired_rules %}
+              <div><strong>{{ r.rule_id }}</strong>: {{ r.label }}</div>
+            {% empty %}
+              <span class="muted">None (Home care)</span>
+            {% endfor %}
+          </td>
+          <td>
+            {% if v.is_overridden %}
+              <strong>Yes</strong> ({{ v.system_triage_level }} &rarr; {{ v.final_triage_level }})<br>
+              <span class="muted">{{ v.override_reason }}</span>
+            {% else %}
+              No
+            {% endif %}
+          </td>
+          <td>{{ v.rule_set_version }}</td>
+          <td>{{ v.recorded_at_device|date:"Y-m-d H:i" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="muted">No triages synced yet for this health worker.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

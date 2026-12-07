@@ -1,0 +1,76 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{% if worker %}Edit User{% else %}Add User{% endif %} — KulaCare Admin{% endblock %}
+{% block content %}
+<div style="margin-bottom:12px;">
+  <a href="{% url 'dashboard:workers_list' %}" style="color:var(--primary);font-weight:600;text-decoration:none;">&larr; Back to Workers &amp; Users</a>
+</div>
+
+<div class="card" style="max-width:740px;">
+  <h1>{% if worker %}Edit Account{% else %}Add New User / Health Worker{% endif %}</h1>
+  {% if error %}
+    <div class="alert-box alert-error">{{ error }}</div>
+  {% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+    <div class="form-grid">
+      <div class="field">
+        <label for="full_name">Full Name *</label>
+        <input id="full_name" name="full_name" type="text" required placeholder="e.g., Amina Bello (CHEW)" value="{{ worker.full_name|default:'' }}">
+      </div>
+      <div class="field">
+        <label for="email">Email Address *</label>
+        <input id="email" name="email" type="email" required placeholder="worker@kulacare.ng" value="{{ worker.email|default:'' }}">
+      </div>
+      <div class="field">
+        <label for="role">Role *</label>
+        <select id="role" name="role">
+          <option value="HEALTH_WORKER" {% if not worker or worker.role == "HEALTH_WORKER" %}selected{% endif %}>Health Worker (CHW/CHEW)</option>
+          <option value="ADMIN" {% if worker and worker.is_supervisor_or_admin %}selected{% endif %}>Admin &amp; Supervisor</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="password">{% if worker %}New Password (leave blank to keep current){% else %}Password *{% endif %}</label>
+        <input id="password" name="password" type="password" {% if not worker %}required{% endif %} placeholder="Min 8 characters">
+      </div>
+      <div class="field">
+        <label for="facility">Clinic</label>
+        <select id="facility" name="facility">
+          <option value="">— None —</option>
+          {% for f in facilities %}
+            <option value="{{ f.id }}" {% if worker and worker.facility_id == f.id %}selected{% endif %}>{{ f.name }} ({{ f.code }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="device_code">Device Code (for Health Workers, e.g. D1, D2)</label>
+        <input id="device_code" name="device_code" type="text" maxlength="10" placeholder="e.g., D3" value="{{ worker.device_code|default:'' }}">
+      </div>
+      <div class="field form-grid-full">
+        <label>Assigned Villages (for Health Workers)</label>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;padding:10px;border:1.5px solid var(--border);border-radius:10px;">
+          {% for v in villages %}
+            <label style="display:inline-flex;align-items:center;gap:6px;font-weight:500;margin:0;cursor:pointer;">
+              <input type="checkbox" name="villages" value="{{ v.id }}" {% if v.id in selected_village_ids %}checked{% endif %} style="width:18px;height:18px;min-height:18px;">
+              {{ v.name }} ({{ v.facility.code }})
+            </label>
+          {% empty %}
+            <span class="muted">No villages available. Add villages first.</span>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="field form-grid-full" style="display:flex;align-items:center;gap:8px;">
+        <input id="is_active" name="is_active" type="checkbox" {% if not worker or worker.is_active %}checked{% endif %} style="width:20px;height:20px;min-height:20px;">
+        <label for="is_active" style="margin:0;font-weight:600;">Account is Active</label>
+      </div>
+    </div>
+
+    <div class="action-group" style="margin-top:18px;">
+      <button type="submit" class="btn" style="background:var(--primary);color:#fff;">
+        {% if worker %}Save Changes{% else %}Create Account{% endif %}
+      </button>
+      <a href="{% url 'dashboard:workers_list' %}" class="btn btn-secondary" style="width:auto;">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

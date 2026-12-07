@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0F766E">
+  <title>KulaCare — Offline Primary Care Assistant</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/kulacare.css">
+  <script src="/static/js/vendor/dexie.min.js"></script>
+  <script src="/static/js/app/db.js"></script>
+  <script src="/static/js/app/i18n.js"></script>
+  <script src="/static/js/app/triage-engine.js"></script>
+  <script src="/static/js/app/sync.js"></script>
+  <script src="/static/js/app/app.js"></script>
+  <script defer src="/static/js/vendor/alpine.min.js"></script>
+</head>
+<body>
+  <div class="app-shell" x-data="kulaApp()" x-init="init()" x-cloak>
+    <!-- PERSISTENT TOP BAR -->
+    <header class="topbar">
+      <div class="topbar-brand" @click="navigate('home')" style="cursor:pointer;">
+        <span class="brand-mark">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+        </span>
+        <span x-text="t('app.name', 'KulaCare')"></span>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="pill" @click="langModalOpen = true" aria-label="Language">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/>
+          </svg>
+          <span x-text="(locale || 'en').toUpperCase()"></span>
+        </button>
+        <span class="pill" :class="online ? 'pill-online' : 'pill-offline'">
+          <span class="status-dot"></span>
+          <span x-text="online ? t('status.online') : t('status.offline')"></span>
+        </span>
+        <button type="button" class="pill" :class="pendingCount > 0 ? 'pill-pending' : ''"
+                @click="navigate('sync')">
+          <span x-show="syncState === 'syncing'" x-text="t('status.syncing')"></span>
+          <span x-show="syncState !== 'syncing' && pendingCount > 0"
+                x-text="pendingCount + ' ' + t('status.waiting')"></span>
+          <span x-show="syncState !== 'syncing' && pendingCount === 0"
+                x-text="t('status.all_synced')"></span>
+        </button>
+      </div>
+    </header>
+
+    <div class="app-body">
+    <main class="main-content" x-show="ready">
+      <div class="content-inner">
+      <!-- Global Banners -->
+      <div class="alert-box alert-warn" x-show="ruleWarning" x-text="ruleWarning"></div>
+      <div class="alert-box alert-error" x-show="syncState === 'auth_expired'">
+        <span x-text="syncMessage"></span>
+        <div style="margin-top:8px;">
+          <button class="btn btn-secondary" @click="logout()">Sign In Again</button>
+        </div>
+      </div>
+      <div class="alert-box alert-warn" x-show="clockSkewWarning">
+        Phone date/time looks off compared to server — please check your device clock.
+      </div>
+      <div class="alert-box alert-info" x-show="savedMessage" x-text="savedMessage"></div>
+
+      <!-- ==================== S-02: HOME ==================== -->
+      <section x-show="view === 'home'">
+        <div class="card card-hero">
+          <div class="section-kicker" x-text="session?.facility?.name || 'Community Health'"></div>
+          <h1 style="margin-bottom:6px;" x-text="t('home.greeting') + ', ' + (session?.user?.full_name || '')"></h1>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <span class="badge badge-neutral mono" x-text="(session?.facility?.code || 'PHC') + ' · ' + (session?.user?.device_code || 'D0')"></span>
+            <span class="muted" style="font-size:0.84rem;" x-text="(session?.villages || []).map(v => v.name).join(' · ')"></span>
+          </div>
+        </div>
+
+        <div class="alert-box alert-warn" x-show="drafts.length > 0">
+          <strong>Unfinished Assessment:</strong>
+          <span x-text="drafts[0]?.patient_name + ' (' + drafts[0]?.patient_number + ')'"></span>
+          <div class="btn-row" style="margin-top:10px;">
+            <button type="button" class="btn btn-primary" @click="resumeFirstDraft()" x-text="t('home.resume_draft')"></button>
+            <button type="button" class="btn btn-ghost" @click="discardDraft(drafts[0]?.patient_id)" x-text="t('home.cancel_draft', 'Cancel Assessment')"></button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <div class="kpi-value" x-text="todayVisitCount"></div>
+            <div class="kpi-label" x-text="t('home.today_visits')"></div>
+          </div>
+          <div class="kpi-box" :class="pendingCount > 0 ? 'kpi-yellow' : 'kpi-green'" @click="navigate('sync')" style="cursor:pointer;">
+            <div class="kpi-value" :style="pendingCount > 0 ? 'color:var(--yellow-bright)' : 'color:var(--green)'" x-text="pendingCount"></div>
+            <div class="kpi-label" x-text="t('home.pending_sync')"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="home-actions">
+            <button type="button" class="btn btn-primary" @click="navigate('patients')"
+                    x-text="t('home.new_assessment')"></button>
+            <button type="button" class="btn btn-secondary" @click="openRegister()"
+                    x-text="t('home.register_patient')"></button>
+          </div>
+        </div>
+
+        <div class="card" x-show="visits.length > 0">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <h3 style="margin:0;" x-text="t('home.recent_visits', 'Recent Local Visits')"></h3>
+            <button type="button" class="btn btn-ghost btn-sm" @click="navigate('history')" x-text="t('home.view_all', 'View All')"></button>
+          </div>
+          <template x-for="v in visits.slice(0, 5)" :key="v.id">
+            <div class="list-row list-row-clickable" @click="openVisitDetail(v, 'home')">
+              <div>
+                <strong x-text="patients.find(p => p.id === v.patient_id)?.full_name || 'Patient'"></strong>
+                <span class="muted mono" style="margin-left:6px;" x-text="patients.find(p => p.id === v.patient_id)?.patient_number || ''"></span>
+                <div class="muted" style="font-size:0.82rem;margin-top:2px;">
+                  <span x-text="checkupTypeLabel(v.checkup_type)"></span> ·
+                  <span x-text="(v.recorded_at_device || '').slice(0, 16).replace('T', ' ')"></span>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="badge" :class="'badge-' + v.final_triage_level" x-text="v.final_triage_level"></span>
+                <span class="muted">›</span>
+              </div>
+            </div>
+          </template>
+        </div>
+      </section>
+
+      <!-- ==================== S-03: PATIENTS LIST ==================== -->
+      <section x-show="view === 'patients'">
+        <div class="page-header">
+          <h1 x-text="t('patients.title')"></h1>
+          <button type="button" class="btn btn-primary" style="width:auto;min-height:42px;padding:8px 16px;" @click="openRegister()"
+                  x-text="'+ ' + t('patients.new')"></button>
+        </div>
+
+        <div class="field">
+          <input type="text" x-model="searchQuery" :placeholder="t('patients.search_placeholder')">
+        </div>
+
+        <div class="card" x-show="filteredPatients.length === 0">
+          <p class="muted" x-text="t('patients.empty')"></p>
+          <button type="button" class="btn btn-primary" @click="openRegister()" x-text="t('home.register_patient')"></button>
+        </div>
+
+        <div class="cards-grid">
+          <template x-for="p in filteredPatients" :key="p.id">
+            <div class="card card-interactive" @click="openPatientDetail(p.id)">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div class="avatar-circle" x-text="initials(p.full_name)"></div>
+                <div style="flex:1;min-width:0;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" x-text="p.full_name"></strong>
+                    <span class="badge badge-neutral mono" x-text="p.patient_number"></span>
+                  </div>
+                  <div class="muted" style="margin-top:3px;font-size:0.84rem;">
+                    <span x-text="formatAge(p.age_months_at_reg)"></span> ·
+                    <span x-text="p.sex === 'M' ? t('common.male', 'Male') : t('common.female', 'Female')"></span> ·
+                    <span x-text="villageName(p.village_id)"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </section>
+
+      <!-- ==================== S-04: REGISTER PATIENT ==================== -->
+      <section x-show="view === 'register'" class="wizard-container">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <button type="button" class="btn btn-secondary" style="width:auto;padding:8px 14px;"
+                  @click="navigate(registerReturnView)">← Back</button>
+          <h1 style="margin:0;" x-text="t('register.title')"></h1>
+          <div style="width:76px;"></div>
+        </div>
+        <div class="alert-box alert-error" x-show="regError" x-text="regError"></div>
+
+        <div class="card">
+          <div class="form-grid">
+            <div class="field form-grid-full">
+              <label x-text="t('register.full_name') + ' *'"></label>
+              <input type="text" x-model="regForm.full_name" placeholder="e.g., Musa Ibrahim">
+            </div>
+            <div class="field">
+              <label x-text="t('register.age', 'Age') + ' *'"></label>
+              <div style="display:flex;gap:8px;">
+                <input type="number" inputmode="numeric" min="0" :max="regForm.age_unit === 'years' ? 100 : 1200"
+                       x-model="regForm.age_value"
+                       :placeholder="regForm.age_unit === 'years' ? 'e.g., 28' : 'e.g., 14'" style="flex:1;">
+                <select x-model="regForm.age_unit" style="width:120px;">
+                  <option value="years">Years</option>
+                  <option value="months">Months</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label x-text="t('register.dob')"></label>
+              <input type="date" x-model="regForm.date_of_birth">
+            </div>
+            <div class="field">
+              <label x-text="t('register.sex') + ' *'"></label>
+              <div class="toggle-pair">
+                <button type="button" class="toggle-btn" :class="regForm.sex === 'M' ? 'selected-ok' : ''" @click="regForm.sex = 'M'">Male</button>
+                <button type="button" class="toggle-btn" :class="regForm.sex === 'F' ? 'selected-ok' : ''" @click="regForm.sex = 'F'">Female</button>
+              </div>
+            </div>
+            <div class="field">
+              <label x-text="t('register.village') + ' *'"></label>
+              <select x-model="regForm.village_id">
+                <template x-for="v in (session?.villages || [])" :key="v.id">
+                  <option :value="v.id" x-text="v.name"></option>
+                </template>
+              </select>
+            </div>
+            <div class="field">
+              <label x-text="t('register.caregiver', 'Caregiver / Next of Kin') + (regAgeIsMinor ? ' *' : ' (optional)')"></label>
+              <input type="text" x-model="regForm.caregiver_name" :placeholder="regAgeIsMinor ? 'Required for patients under 18' : 'Optional for adults'">
+            </div>
+            <div class="field">
+              <label x-text="t('register.phone')"></label>
+              <input type="tel" x-model="regForm.phone" placeholder="Optional phone number">
+            </div>
+            <div class="field form-grid-full" style="display:flex;align-items:flex-start;gap:10px;margin-top:4px;">
+              <input type="checkbox" id="consent-cb" x-model="regForm.consent_given" style="width:22px;height:22px;min-height:22px;margin-top:2px;">
+              <label for="consent-cb" style="font-weight:500;margin:0;" x-text="t('register.consent')"></label>
+            </div>
+          </div>
+
+          <button class="btn btn-primary" style="margin-top:16px;" @click="submitPatient(false)" x-text="t('register.save')"></button>
+        </div>
+      </section>
+
+      <!-- ==================== S-05: PATIENT DETAIL & HISTORY ==================== -->
+      <section x-show="view === 'patient_detail' && activePatient">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <h1 style="margin:0;" x-text="activePatient?.full_name"></h1>
+            <span class="badge badge-neutral" x-text="activePatient?.patient_number"></span>
+          </div>
+          <p class="muted" style="margin:6px 0 14px;">
+            Age: <strong x-text="formatAge(activePatient?.age_months_at_reg)"></strong> ·
+            Sex: <strong x-text="activePatient?.sex === 'M' ? 'Male' : 'Female'"></strong> ·
+            Village: <strong x-text="villageName(activePatient?.village_id)"></strong><br>
+            Caregiver / Next of Kin: <strong x-text="activePatient?.caregiver_name || '—'"></strong><br>
+            Triage Protocol: <strong x-text="getProtocol(activePatient?.age_months_at_reg, activePatient?.sex).label"></strong>
+          </p>
+          <button class="btn btn-primary" @click="startAssessment(activePatient)">
+            Start Triage Assessment (<span x-text="getProtocol(activePatient?.age_months_at_reg, activePatient?.sex).shortLabel"></span>)
+          </button>
+        </div>
+
+        <div class="card">
+          <h3>Local Visit History (<span x-text="activePatientVisits.length"></span>)</h3>
+          <p class="muted" x-show="activePatientVisits.length === 0">No previous visits recorded on this device.</p>
+          <template x-for="v in activePatientVisits" :key="v.id">
+            <div @click="openVisitDetail(v, 'patient_detail')"
+                 style="padding:10px 0;border-bottom:1px solid #E2E8F0;cursor:pointer;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span class="badge" :class="'badge-' + v.final_triage_level" x-text="v.final_triage_level"></span>
+                  <span class="badge badge-neutral" x-text="checkupTypeLabel(v.checkup_type)"></span>
+                </div>
+                <span class="muted" style="font-size:0.82rem;" x-text="(v.recorded_at_device || '').slice(0, 16).replace('T', ' ') + ' ›'"></span>
+              </div>
+              <div class="muted" style="margin-top:4px;font-size:0.86rem;">
+                Temp: <span x-text="v.temp_c || '—'"></span>°C ·
+                RR: <span x-text="v.resp_rate || '—'"></span>/min ·
+                Weight: <span x-text="v.weight_kg || '—'"></span> kg
+                <span x-show="v.symptoms?.bp_systolic || v.symptoms?.bp_diastolic">
+                  · BP: <span x-text="(v.symptoms?.bp_systolic || '—') + '/' + (v.symptoms?.bp_diastolic || '—')"></span>
+                </span>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <div class="card" x-show="activePatientReferrals.length > 0">
+          <h3>Referrals (<span x-text="activePatientReferrals.length"></span>)</h3>
+          <template x-for="r in activePatientReferrals" :key="r.id">
+            <div style="padding:8px 0;border-bottom:1px solid #E2E8F0;">
+              <strong x-text="r.destination_facility"></strong>
+              <span class="badge badge-neutral" x-text="r.status"></span>
+              <div class="muted" style="font-size:0.85rem;" x-text="r.summary_note"></div>
+            </div>
+          </template>
+        </div>
+      </section>
+
+      <!-- ==================== S-06: DYNAMIC 4-STEP ASSESSMENT WIZARD ==================== -->
+      <section x-show="view === 'wizard' && activePatient" class="wizard-container">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+          <h2 style="margin:0;" x-text="activePatient?.full_name"></h2>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="badge badge-neutral" x-text="activePatient?.patient_number"></span>
+            <button type="button" class="btn btn-ghost btn-sm" @click="cancelAssessment()" x-text="t('wizard.cancel', 'Cancel')"></button>
+          </div>
+        </div>
+        <div class="muted" style="font-size:0.85rem;margin-bottom:10px;">
+          <span x-text="activePatient?.sex === 'F' ? 'Female' : 'Male'"></span> ·
+          <span x-text="formatAge(wizardForm.age_months)"></span> ·
+          Protocol: <strong x-text="activeProtocol.label"></strong>
+        </div>
+
+        <div class="stepper">
+          <div class="step-pill" :class="wizardStep === 1 ? 'current' : (wizardStep > 1 ? 'done' : '')" x-text="t('wizard.step1', '1. Complaint')"></div>
+          <div class="step-pill" :class="wizardStep === 2 ? 'current' : (wizardStep > 2 ? 'done' : '')" x-text="t('wizard.step2', '2. Vitals')"></div>
+          <div class="step-pill" :class="wizardStep === 3 ? 'current' : (wizardStep > 3 ? 'done' : '')" x-text="t('wizard.step3', '3. Danger')"></div>
+          <div class="step-pill" :class="wizardStep === 4 ? 'current' : (wizardStep > 4 ? 'done' : '')" x-text="t('wizard.step4', '4. Symptoms')"></div>
+          <div class="step-pill" :class="wizardStep === 5 ? 'current' : ''" x-text="t('wizard.step5', '5. Review')"></div>
+        </div>
+
+        <!-- Young Infant (<2 months) Instant Safety Guard -->
+        <div class="triage-banner triage-RED" x-show="wizardForm.age_months !== '' && Number(wizardForm.age_months) < 2">
+          <strong>URGENT SAFETY GUARD: Child under 2 months</strong>
+          <p style="margin:6px 0 0;">
+            The young infant (&lt;2 months) IMCI protocol is outside this prototype's scope. Submit to generate an urgent RED referral immediately.
+          </p>
+        </div>
+
+        <!-- STEP 1: CHIEF COMPLAINT ("WHAT IS WRONG TODAY?") -->
+        <div class="card" x-show="wizardStep === 1">
+          <h3 x-text="t('wizard.complaint_title', 'Step 1: What is wrong today?')"></h3>
+          <p class="muted" style="margin-top:0;"
+             x-text="activeProtocol.isUnder5 ? t('wizard.complaint_hint_child') : t('wizard.complaint_hint_adult')"></p>
+          <div class="chips" style="margin-bottom:16px;">
+            <template x-for="opt in chiefComplaintOptions" :key="opt.id">
+              <button type="button" class="chip"
+                      :class="hasChiefComplaint(opt.id) ? 'active' : ''"
+                      @click="toggleChiefComplaint(opt.id)"
+                      x-text="opt.label"></button>
+            </template>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label x-text="t('wizard.complaint_note_label', 'In their own words (optional)')"></label>
+            <textarea rows="2" x-model="wizardForm.symptoms.chief_complaint_note" @change="autosaveDraft()"
+                      :placeholder="activeProtocol.isUnder5 ? 'e.g., Child has had hot body and cough since 3 days...' : 'e.g., Feeling feverish and weak since yesterday...'"></textarea>
+          </div>
+        </div>
+
+        <!-- STEP 2: VITALS & MEASUREMENTS -->
+        <div class="card" x-show="wizardStep === 2">
+          <h3 x-text="t('wizard.vitals_title', 'Step 2: Measurements & Vitals')"></h3>
+          <div class="form-grid">
+            <div class="field">
+              <label>Age</label>
+              <div style="display:flex;gap:8px;">
+                <input type="number" inputmode="numeric" min="0" :max="wizardForm.age_input_unit === 'years' ? 100 : 1200"
+                       x-model="wizardForm.age_input_value" @change="syncWizardAge()" style="flex:1;">
+                <select x-model="wizardForm.age_input_unit" @change="syncWizardAge()" style="width:110px;">
+                  <option value="years">Years</option>
+                  <option value="months">Months</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>Weight (kg)</label>
+              <input type="number" inputmode="decimal" step="0.1" min="1" max="250" x-model="wizardForm.weight_kg" placeholder="e.g., 9.5 or 62" @change="autosaveDraft()">
+            </div>
+            <div class="field">
+              <label>Temperature (°C)</label>
+              <input type="number" inputmode="decimal" step="0.1" min="34" max="43" x-model="wizardForm.temp_c" placeholder="e.g., 38.5" @change="autosaveDraft()">
+            </div>
+            <div class="field">
+              <label>Respiratory Rate (breaths / minute)</label>
+              <input type="number" inputmode="numeric" min="8" max="120" x-model="wizardForm.resp_rate" :placeholder="activeProtocol.isUnder5 ? 'e.g., 45' : 'e.g., 18'" @change="autosaveDraft()">
+            </div>
+            <div class="field" x-show="wizardForm.age_months !== '' && Number(wizardForm.age_months) >= 144">
+              <label>Blood Pressure — Systolic (mmHg, optional)</label>
+              <input type="number" inputmode="numeric" min="50" max="300" x-model="wizardForm.symptoms.bp_systolic" placeholder="e.g., 120" @change="autosaveDraft()">
+            </div>
+            <div class="field" x-show="wizardForm.age_months !== '' && Number(wizardForm.age_months) >= 144">
+              <label>Blood Pressure — Diastolic (mmHg, optional)</label>
+              <input type="number" inputmode="numeric" min="30" max="200" x-model="wizardForm.symptoms.bp_diastolic" placeholder="e.g., 80" @change="autosaveDraft()">
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 3: DYNAMIC DANGER SIGNS (BY AGE) -->
+        <div class="card" x-show="wizardStep === 3">
+          <h3 x-text="activeProtocol.isUnder5 ? t('wizard.danger_title_u5') : t('wizard.danger_title_adult')"></h3>
+          <div class="alert-box alert-info" style="margin-bottom:12px;"
+               x-show="hasChiefComplaint('chest_pain') || hasChiefComplaint('bleeding_injury') || hasChiefComplaint('weakness')">
+            <strong>Chief complaint clue:</strong>
+            <span x-text="chiefComplaintLabels(wizardForm.symptoms?.chief_complaints)"></span> — pay close attention to emergency danger signs below.
+          </div>
+          <p class="muted" x-text="t('wizard.danger_hint', 'Tap Yes if ANY of these signs are present:')"></p>
+
+          <template x-for="item in dangerSignQuestions" :key="item.k">
+            <div class="field">
+              <label x-text="item.label"></label>
+              <div class="toggle-pair">
+                <button type="button" class="toggle-btn"
+                        :class="wizardForm.danger_signs[item.k] === true ? 'selected-yes' : ''"
+                        @click="wizardForm.danger_signs[item.k] = true; autosaveDraft()"
+                        x-text="t('common.yes', 'Yes')"></button>
+                <button type="button" class="toggle-btn"
+                        :class="wizardForm.danger_signs[item.k] === false ? 'selected-ok' : ''"
+                        @click="wizardForm.danger_signs[item.k] = false; autosaveDraft()"
+                        x-text="t('common.no', 'No')"></button>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <!-- STEP 4: DYNAMIC SYMPTOMS (GUIDED BY CHIEF COMPLAINT, AGE & GENDER) -->
+        <div class="card" x-show="wizardStep === 4">
+          <h3><span x-text="t('wizard.symptoms_title', 'Step 4: Focused Symptoms')"></span> (<span x-text="activeProtocol.shortLabel"></span>)</h3>
+          <div class="alert-box alert-info" style="margin-bottom:12px;"
+               x-show="(wizardForm.symptoms?.chief_complaints || []).length > 0">
+            <strong>Guided by Step 1:</strong>
+            <span x-text="chiefComplaintLabels(wizardForm.symptoms?.chief_complaints)"></span>
+            <span x-show="wizardForm.symptoms?.chief_complaint_note"
+                  x-text="' — \"' + wizardForm.symptoms.chief_complaint_note + '\"'"></span>
+          </div>
+          <p class="muted" x-text="t('wizard.symptoms_hint')"></p>
+          <div class="chips" style="margin-bottom:16px;">
+            <button type="button" class="chip" :class="wizardForm.symptoms.has_cough ? 'active' : ''"
+                    @click="wizardForm.symptoms.has_cough = !wizardForm.symptoms.has_cough; autosaveDraft()">
+              Cough / Difficult Breathing
+            </button>
+            <button type="button" class="chip" :class="wizardForm.symptoms.has_diarrhoea ? 'active' : ''"
+                    @click="wizardForm.symptoms.has_diarrhoea = !wizardForm.symptoms.has_diarrhoea; autosaveDraft()">
+              Diarrhoea
+            </button>
+            <button type="button" class="chip" :class="wizardForm.symptoms.has_fever ? 'active' : ''"
+                    @click="wizardForm.symptoms.has_fever = !wizardForm.symptoms.has_fever; autosaveDraft()">
+              Fever / Feels Hot
+            </button>
+            <button type="button" class="chip" x-show="activeProtocol.isAdolescentOrAdult"
+                    :class="wizardForm.symptoms.severe_abdominal_pain ? 'active' : ''"
+                    @click="wizardForm.symptoms.severe_abdominal_pain = !wizardForm.symptoms.severe_abdominal_pain; autosaveDraft()">
+              Severe Abdominal Pain
+            </button>
+            <button type="button" class="chip" x-show="activeProtocol.isAdolescentOrAdult"
+                    :class="wizardForm.symptoms.urinary_symptoms ? 'active' : ''"
+                    @click="wizardForm.symptoms.urinary_symptoms = !wizardForm.symptoms.urinary_symptoms; autosaveDraft()">
+              Painful / Difficult Urination
+            </button>
+            <button type="button" class="chip" x-show="activeProtocol.isAdolescentOrAdult"
+                    :class="wizardForm.symptoms.wound_infection ? 'active' : ''"
+                    @click="wizardForm.symptoms.wound_infection = !wizardForm.symptoms.wound_infection; autosaveDraft()">
+              Infected Wound / Injury
+            </button>
+          </div>
+
+          <!-- Women's / Maternal Health (Female 12+ yrs) -->
+          <div x-show="activeProtocol.isReproductiveFemale" style="border-top:1px solid #E2E8F0;padding-top:12px;margin-bottom:14px;">
+            <h3>Women's &amp; Maternal Health</h3>
+            <div class="field">
+              <label>Is the patient currently pregnant?</label>
+              <div class="toggle-pair">
+                <button type="button" class="toggle-btn" :class="wizardForm.symptoms.is_pregnant ? 'selected-yes' : ''" @click="wizardForm.symptoms.is_pregnant = true; autosaveDraft()">Yes</button>
+                <button type="button" class="toggle-btn" :class="!wizardForm.symptoms.is_pregnant ? 'selected-ok' : ''" @click="wizardForm.symptoms.is_pregnant = false; wizardForm.symptoms.preeclampsia_signs = false; wizardForm.symptoms.reduced_fetal_movement = false; autosaveDraft()">No</button>
+              </div>
+            </div>
+            <div class="field">
+              <label x-text="wizardForm.symptoms.is_pregnant ? 'Any vaginal bleeding during pregnancy?' : 'Heavy or abnormal vaginal bleeding?'"></label>
+              <div class="toggle-pair">
+                <button type="button" class="toggle-btn" :class="wizardForm.symptoms.vaginal_bleeding ? 'selected-yes' : ''" @click="wizardForm.symptoms.vaginal_bleeding = true; autosaveDraft()">Yes</button>
+                <button type="button" class="toggle-btn" :class="!wizardForm.symptoms.vaginal_bleeding ? 'selected-ok' : ''" @click="wizardForm.symptoms.vaginal_bleeding = false; autosaveDraft()">No</button>
+              </div>
+            </div>
+            <div x-show="wizardForm.symptoms.is_pregnant">
+              <div class="field">
+                <label>Severe headache, blurred vision, or sudden face/hand swelling?</label>
+                <div class="toggle-pair">
+                  <button type="button" class="toggle-btn" :class="wizardForm.symptoms.preeclampsia_signs ? 'selected-yes' : ''" @click="wizardForm.symptoms.preeclampsia_signs = true; autosaveDraft()">Yes</button>
+                  <button type="button" class="toggle-btn" :class="!wizardForm.symptoms.preeclampsia_signs ? 'selected-ok' : ''" @click="wizardForm.symptoms.preeclampsia_signs = false; autosaveDraft()">No</button>
+                </div>
+              </div>
+              <div class="field">
+                <label>Reduced or absent baby movement (if past 20 weeks)?</label>
+                <div class="toggle-pair">
+                  <button type="button" class="toggle-btn" :class="wizardForm.symptoms.reduced_fetal_movement ? 'selected-yes' : ''" @click="wizardForm.symptoms.reduced_fetal_movement = true; autosaveDraft()">Yes</button>
+                  <button type="button" class="toggle-btn" :class="!wizardForm.symptoms.reduced_fetal_movement ? 'selected-ok' : ''" @click="wizardForm.symptoms.reduced_fetal_movement = false; autosaveDraft()">No</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Men's Health Check (Male 12+ yrs) -->
+          <div x-show="activeProtocol.isAdolescentOrAdultMale" style="border-top:1px solid #E2E8F0;padding-top:12px;margin-bottom:14px;">
+            <h3>Men's Health Check</h3>
+            <div class="field">
+              <label>Acute severe scrotal or groin pain / swelling?</label>
+              <div class="toggle-pair">
+                <button type="button" class="toggle-btn" :class="wizardForm.symptoms.scrotal_pain_swelling ? 'selected-yes' : ''" @click="wizardForm.symptoms.scrotal_pain_swelling = true; autosaveDraft()">Yes</button>
+                <button type="button" class="toggle-btn" :class="!wizardForm.symptoms.scrotal_pain_swelling ? 'selected-ok' : ''" @click="wizardForm.symptoms.scrotal_pain_swelling = false; autosaveDraft()">No</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cough sub-questions -->
+          <div x-show="wizardForm.symptoms.has_cough" style="border-top:1px solid #E2E8F0;padding-top:12px;margin-bottom:14px;">
+            <h3>Cough / Breathing Details</h3>
+            <div class="field">
+              <label>How many days?</label>
+              <input type="number" inputmode="numeric" min="0" x-model.number="wizardForm.symptoms.cough_days" @change="autosaveDraft()">
+            </div>
+            <div class="field" x-show="activeProtocol.isUnder5">
+              <label>Lower chest indrawing?</label>
+              <div class="toggle-pair">
+                <button type="button" class="toggle-btn" :class="wizardForm.symptoms.chest_indrawing ? 'selected-yes' : ''" @click="wizardForm.symptoms.chest_indrawing = true; autosaveDraft()">Yes</button>
+                <button type="button" class="toggle-btn" :class="!wizardForm.symptoms.chest_indrawing ? 'selected-ok' : ''" @click="wizardForm.symptoms.chest_indrawing = false; autosaveDraft()">No</button>
+              </div>
+            </div>
+            <div class="field" x-show="activeProtocol.isUnder5">
+              <label>Stridor in a calm child?</label>
+              <div class="toggle-pair">
+                <button type="button" class="toggle-btn" :class="wizardForm.symptoms.stridor ? 'selected-yes' : ''" @click="wizardForm.symptoms.stridor = true; autosaveDraft()">Yes</button>
+                <button type="button" class="toggle-btn" :class="!wizardForm.symptoms.stridor ? 'selected-ok' : ''" @click="wizardForm.symptoms.stridor = false; autosaveDraft()">No</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Diarrhoea sub-questions -->
+          <div x-show="wizardForm.symptoms.has_diarrhoea" style="border-top:1px solid #E2E8F0;padding-top:12px;margin-bottom:14px;">
+            <h3>Diarrhoea Details</h3>
+            <div class="field">
+              <label>How many days?</label>
+              <input type="number" inputmode="numeric" min="0" x-model.number="wizardForm.symptoms.diarrhoea_days" @change="autosaveDraft()">
+            </div>
+            <div class="field">
+              <label>Dehydration &amp; stool signs (tap all present):</label>
+              <div class="chips">
+                <button type="button" class="chip" :class="wizardForm.symptoms.sunken_eyes ? 'active' : ''" @click="wizardForm.symptoms.sunken_eyes = !wizardForm.symptoms.sunken_eyes; autosaveDraft()">Sunken eyes</button>
+                <button type="button" class="chip" :class="wizardForm.symptoms.drinking_poorly ? 'active' : ''" @click="wizardForm.symptoms.drinking_poorly = !wizardForm.symptoms.drinking_poorly; autosaveDraft()">Drinking poorly / unable</button>
+                <button type="button" class="chip" :class="wizardForm.symptoms.drinks_eagerly ? 'active' : ''" @click="wizardForm.symptoms.drinks_eagerly = !wizardForm.symptoms.drinks_eagerly; autosaveDraft()">Drinks eagerly / thirsty</button>
+                <button type="button" class="chip" :class="wizardForm.symptoms.restless_irritable ? 'active' : ''" @click="wizardForm.symptoms.restless_irritable = !wizardForm.symptoms.restless_irritable; autosaveDraft()">Restless / irritable</button>
+                <button type="button" class="chip" :class="wizardForm.symptoms.blood_in_stool ? 'active' : ''" @click="wizardForm.symptoms.blood_in_stool = !wizardForm.symptoms.blood_in_stool; autosaveDraft()">Blood in stool</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Skin pinch goes back:</label>
+              <select x-model="wizardForm.symptoms.skin_pinch" @change="autosaveDraft()">
+                <option value="normal">Immediately (Normal)</option>
+                <option value="slow">Slowly (≤ 2 seconds)</option>
+                <option value="very_slow">Very slowly (&gt; 2 seconds)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Fever sub-questions -->
+          <div x-show="wizardForm.symptoms.has_fever || (wizardForm.temp_c && Number(wizardForm.temp_c) >= 37.5)" style="border-top:1px solid #E2E8F0;padding-top:12px;">
+            <h3>Fever Details (High Malaria Risk)</h3>
+            <div class="field">
+              <label>Fever duration (days)</label>
+              <input type="number" inputmode="numeric" min="0" x-model.number="wizardForm.symptoms.fever_days" @change="autosaveDraft()">
+            </div>
+            <div class="field">
+              <label>Stiff neck?</label>
+              <div class="toggle-pair">
+                <button type="button" class="toggle-btn" :class="wizardForm.symptoms.stiff_neck ? 'selected-yes' : ''" @click="wizardForm.symptoms.stiff_neck = true; autosaveDraft()">Yes</button>
+                <button type="button" class="toggle-btn" :class="!wizardForm.symptoms.stiff_neck ? 'selected-ok' : ''" @click="wizardForm.symptoms.stiff_neck = false; autosaveDraft()">No</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Malaria Rapid Diagnostic Test (RDT)</label>
+              <select x-model="wizardForm.symptoms.malaria_rdt" @change="autosaveDraft()">
+                <option value="not_done">Not done / RDT unavailable</option>
+                <option value="positive">Positive</option>
+                <option value="negative">Negative</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 5: REVIEW -->
+        <div class="card" x-show="wizardStep === 5">
+          <h3>Step 5: Review Before Triage</h3>
+          <p class="muted">Confirm chief complaint, measurements, and symptoms:</p>
+          <ul style="padding-left:20px;margin:8px 0;">
+            <li>Chief Complaint: <strong x-text="chiefComplaintLabels(wizardForm.symptoms?.chief_complaints)"></strong>
+              <span x-show="wizardForm.symptoms?.chief_complaint_note" class="muted"
+                    x-text="' (' + wizardForm.symptoms.chief_complaint_note + ')'"></span>
+            </li>
+            <li>Protocol: <strong x-text="activeProtocol.label"></strong></li>
+            <li>Patient: <strong x-text="formatAge(wizardForm.age_months) + ' · ' + (activePatient?.sex === 'F' ? 'Female' : 'Male')"></strong></li>
+            <li>
+              Weight: <strong x-text="(wizardForm.weight_kg || '—') + ' kg'"></strong> ·
+              Temp: <strong x-text="(wizardForm.temp_c || '—') + ' °C'"></strong> ·
+              RR: <strong x-text="(wizardForm.resp_rate || '—') + ' /min'"></strong>
+              <span x-show="wizardForm.symptoms?.bp_systolic || wizardForm.symptoms?.bp_diastolic">
+                · BP: <strong x-text="(wizardForm.symptoms?.bp_systolic || '—') + '/' + (wizardForm.symptoms?.bp_diastolic || '—') + ' mmHg'"></strong>
+              </span>
+            </li>
+            <li>Danger Signs present: <strong x-text="dangerSignQuestions.filter(q => wizardForm.danger_signs?.[q.k]).length"></strong></li>
+            <li>Symptoms:
+              <strong x-text="[
+                wizardForm.symptoms?.has_cough ? 'Cough' : null,
+                wizardForm.symptoms?.has_diarrhoea ? 'Diarrhoea' : null,
+                (wizardForm.symptoms?.has_fever || Number(wizardForm.temp_c) >= 37.5) ? 'Fever' : null,
+                wizardForm.symptoms?.severe_abdominal_pain ? 'Severe Abdominal Pain' : null,
+                wizardForm.symptoms?.urinary_symptoms ? 'Urinary Symptoms' : null,
+                wizardForm.symptoms?.wound_infection ? 'Infected Wound' : null,
+                wizardForm.symptoms?.is_pregnant ? 'Pregnant' : null,
+                wizardForm.symptoms?.vaginal_bleeding ? 'Vaginal Bleeding' : null,
+                wizardForm.symptoms?.scrotal_pain_swelling ? 'Scrotal/Groin Pain' : null
+              ].filter(Boolean).join(', ') || 'None selected'"></strong>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Wizard Navigation Buttons -->
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary" x-show="wizardStep > 1" @click="prevStep()" x-text="t('wizard.back')"></button>
+          <button type="button" class="btn btn-primary" x-show="wizardStep < 5" @click="nextStep()" x-text="t('wizard.next')"></button>
+          <button type="button" class="btn btn-primary" x-show="wizardStep === 5" @click="runTriage()" x-text="t('wizard.submit')"></button>
+        </div>
+      </section>
+
+      <!-- ==================== S-07: TRIAGE RESULT & REFERRAL ==================== -->
+      <section x-show="view === 'result' && activeVisit">
+        <div class="triage-banner" :class="'triage-' + activeVisit?.final_triage_level">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+            <!-- Accessible SVG icon paired with color & text -->
+            <svg x-show="activeVisit?.final_triage_level === 'RED'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>
+            </svg>
+            <svg x-show="activeVisit?.final_triage_level === 'YELLOW'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><path d="M12 9v4M12 17h.01"/>
+            </svg>
+            <svg x-show="activeVisit?.final_triage_level === 'GREEN'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <circle cx="12" cy="12" r="10"/><path d="M9 12l2 2 4-4"/>
+            </svg>
+            <h1 style="margin:0;" x-text="t('triage.' + activeVisit?.final_triage_level + '.label')"></h1>
+          </div>
+          <p style="margin:0;font-weight:500;" x-text="t('triage.' + activeVisit?.final_triage_level + '.summary')"></p>
+          <div style="margin-top:8px;font-size:0.82rem;">
+            Rule set: <strong x-text="activeVisit?.rule_set_version"></strong>
+            <span x-show="activeVisit?.is_overridden">
+              · <strong>Overridden</strong> (from <span x-text="activeVisit?.system_triage_level"></span>: <span x-text="activeVisit?.override_reason"></span>)
+            </span>
+          </div>
+        </div>
+
+        <!-- WHY? Panel -->
+        <div class="card">
+          <h3 x-text="t('triage.why_title')"></h3>
+          <p class="muted" x-show="(activeVisit?.fired_rules || []).length === 0">
+            No danger signs or severe WHO IMCI rules fired. Routine home care &amp; danger-sign counselling advised.
+          </p>
+          <template x-for="r in (activeVisit?.fired_rules || [])" :key="r.rule_id">
+            <div style="padding:10px 0;border-bottom:1px solid #E2E8F0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <strong x-text="r.label"></strong>
+                <span class="badge" :class="'badge-' + r.level" x-text="r.rule_id"></span>
+              </div>
+              <div style="margin-top:4px;font-size:0.92rem;" x-text="r.suggestion"></div>
+              <div class="muted" style="font-size:0.78rem;margin-top:2px;">
+                Source: <span x-text="r.citation"></span> (student-adapted, not clinically validated)
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <!-- History Alerts Panel (SHOULD) -->
+        <div class="card" x-show="(activeVisit?.history_alerts || []).length > 0" style="border-color:var(--yellow);">
+          <h3 x-text="t('triage.history_alerts')"></h3>
+          <template x-for="h in (activeVisit?.history_alerts || [])" :key="h.rule_id">
+            <div class="alert-box alert-warn" style="margin-bottom:8px;">
+              <strong x-text="h.title"></strong>: <span x-text="h.message"></span>
+            </div>
+          </template>
+        </div>
+
+        <!-- Override Drawer -->
+        <div class="card">
+          <button type="button" class="btn btn-secondary" @click="overrideOpen = !overrideOpen" x-text="t('triage.override_btn')"></button>
+          <div x-show="overrideOpen" style="margin-top:12px;">
+            <div class="field">
+              <label>New Triage Level</label>
+              <select x-model="overrideLevel">
+                <option value="RED">RED — Urgent Referral</option>
+                <option value="YELLOW">YELLOW — Treat at Clinic</option>
+                <option value="GREEN">GREEN — Home Care</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Mandatory Override Reason *</label>
+              <textarea rows="2" x-model="overrideReason" placeholder="Explain clinical judgement for overriding..."></textarea>
+            </div>
+            <button type="button" class="btn btn-primary" @click="applyOverride()">Apply Override</button>
+          </div>
+        </div>
+
+        <!-- Referral Note Form -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h3 style="margin:0;">Referral Note</h3>
+            <button type="button" class="chip" :class="referralOpen ? 'active' : ''" @click="referralOpen = !referralOpen"
+                    x-text="referralOpen ? 'Included' : 'Add Referral'"></button>
+          </div>
+          <div x-show="referralOpen">
+            <div class="field">
+              <label>Destination Hospital / Facility *</label>
+              <input type="text" x-model="referralForm.destination_facility">
+            </div>
+            <div class="field">
+              <label>Urgency</label>
+              <select x-model="referralForm.urgency">
+                <option value="URGENT">URGENT</option>
+                <option value="ROUTINE">ROUTINE</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Referral Summary Note</label>
+              <textarea rows="3" x-model="referralForm.summary_note"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-primary" @click="saveVisitAndFinish(referralOpen)">
+          <span x-text="referralOpen ? 'Save Visit + Referral Note' : t('triage.save_done')"></span>
+        </button>
+      </section>
+
+      <!-- ==================== S-07B: CHW TRIAGE HISTORY ==================== -->
+      <section x-show="view === 'history'">
+        <h1>Triage History (<span x-text="filteredHistoryVisits.length"></span>)</h1>
+
+        <div class="field">
+          <input type="text" x-model="historyQuery" placeholder="Search by patient name, ID, village, protocol...">
+        </div>
+
+        <div class="chips" style="margin-bottom:14px;">
+          <button type="button" class="chip" :class="historyLevelFilter === 'ALL' ? 'active' : ''" @click="historyLevelFilter = 'ALL'">All</button>
+          <button type="button" class="chip" :class="historyLevelFilter === 'RED' ? 'active' : ''" @click="historyLevelFilter = 'RED'">RED</button>
+          <button type="button" class="chip" :class="historyLevelFilter === 'YELLOW' ? 'active' : ''" @click="historyLevelFilter = 'YELLOW'">YELLOW</button>
+          <button type="button" class="chip" :class="historyLevelFilter === 'GREEN' ? 'active' : ''" @click="historyLevelFilter = 'GREEN'">GREEN</button>
+        </div>
+
+        <div class="card" x-show="filteredHistoryVisits.length === 0">
+          <p class="muted" style="margin:0;">No past triage assessments match your filter yet.</p>
+        </div>
+
+        <div class="cards-grid">
+          <template x-for="v in filteredHistoryVisits" :key="v.id">
+            <div class="card" @click="openVisitDetail(v, 'history')" style="cursor:pointer;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <div>
+                  <strong x-text="patients.find(p => p.id === v.patient_id)?.full_name || 'Patient'"></strong>
+                  <span class="muted" style="font-size:0.82rem;" x-text="' (' + (patients.find(p => p.id === v.patient_id)?.patient_number || '—') + ')'"></span>
+                </div>
+                <span class="badge" :class="'badge-' + v.final_triage_level" x-text="v.final_triage_level"></span>
+              </div>
+              <div class="muted" style="margin-top:6px;font-size:0.86rem;">
+                <span x-text="checkupTypeLabel(v.checkup_type)"></span> ·
+                <span x-text="formatAge(v.age_months)"></span> ·
+                <span x-text="villageName(v.village_id)"></span>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:0.8rem;" class="muted">
+                <span x-text="(v.recorded_at_device || '').slice(0, 16).replace('T', ' ')"></span>
+                <span>
+                  <span x-show="referrals.some(r => r.visit_id === v.id)" class="badge badge-neutral" style="margin-right:4px;">Referral</span>
+                  <span x-text="v.sync_status === 'synced' ? 'Synced' : 'Pending'"></span> ›
+                </span>
+              </div>
+            </div>
+          </template>
+        </div>
+      </section>
+
+      <!-- ==================== S-07C: PAST TRIAGE DETAIL (READ-ONLY REVIEW) ==================== -->
+      <section x-show="view === 'visit_detail' && selectedVisit">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <button type="button" class="btn btn-secondary" style="width:auto;padding:8px 14px;"
+                  @click="navigate(visitDetailReturnView)">← Back</button>
+          <button type="button" class="btn btn-secondary" style="width:auto;padding:8px 14px;"
+                  x-show="selectedVisitPatient"
+                  @click="openPatientDetail(selectedVisitPatient.id)">View Patient Profile</button>
+        </div>
+
+        <div class="triage-banner" :class="'triage-' + selectedVisit?.final_triage_level">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <h1 style="margin:0;" x-text="t('triage.' + selectedVisit?.final_triage_level + '.label')"></h1>
+            <span class="badge badge-neutral" x-text="selectedVisit?.sync_status === 'synced' ? 'Synced' : 'Pending Sync'"></span>
+          </div>
+          <div style="margin-top:6px;font-size:0.88rem;">
+            <strong x-text="selectedVisitPatient?.full_name || 'Patient'"></strong>
+            (<span x-text="selectedVisitPatient?.patient_number || '—'"></span>) ·
+            <span x-text="formatAge(selectedVisit?.age_months)"></span> ·
+            <span x-text="selectedVisitPatient?.sex === 'F' ? 'Female' : 'Male'"></span>
+          </div>
+          <div style="margin-top:4px;font-size:0.82rem;">
+            Protocol: <strong x-text="checkupTypeLabel(selectedVisit?.checkup_type)"></strong> ·
+            Date: <strong x-text="(selectedVisit?.recorded_at_device || '').slice(0, 16).replace('T', ' ')"></strong> ·
+            Rule set: <strong x-text="selectedVisit?.rule_set_version"></strong>
+            <span x-show="selectedVisit?.is_overridden">
+              · <strong>Overridden</strong> (from <span x-text="selectedVisit?.system_triage_level"></span>: <span x-text="selectedVisit?.override_reason"></span>)
+            </span>
+          </div>
+        </div>
+
+        <!-- Recorded Vitals -->
+        <div class="card">
+          <h3>Measurements &amp; Vitals Recorded</h3>
+          <div class="form-grid">
+            <div><span class="muted">Age:</span> <strong x-text="formatAge(selectedVisit?.age_months)"></strong></div>
+            <div><span class="muted">Weight:</span> <strong x-text="(selectedVisit?.weight_kg ?? '—') + (selectedVisit?.weight_kg !== null && selectedVisit?.weight_kg !== undefined ? ' kg' : '')"></strong></div>
+            <div><span class="muted">Temperature:</span> <strong x-text="(selectedVisit?.temp_c ?? '—') + (selectedVisit?.temp_c !== null && selectedVisit?.temp_c !== undefined ? ' °C' : '')"></strong></div>
+            <div><span class="muted">Respiratory Rate:</span> <strong x-text="(selectedVisit?.resp_rate ?? '—') + (selectedVisit?.resp_rate !== null && selectedVisit?.resp_rate !== undefined ? ' /min' : '')"></strong></div>
+            <div x-show="selectedVisit?.symptoms?.bp_systolic || selectedVisit?.symptoms?.bp_diastolic">
+              <span class="muted">Blood Pressure:</span>
+              <strong x-text="(selectedVisit?.symptoms?.bp_systolic || '—') + '/' + (selectedVisit?.symptoms?.bp_diastolic || '—') + ' mmHg'"></strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Danger Signs Asked -->
+        <div class="card">
+          <h3>Danger Signs Asked</h3>
+          <template x-for="q in dangerSignQuestionsForAge(selectedVisit?.age_months)" :key="q.k">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #E2E8F0;gap:10px;">
+              <span x-text="q.label"></span>
+              <span class="badge"
+                    :class="selectedVisit?.danger_signs?.[q.k] ? 'badge-RED' : 'badge-GREEN'"
+                    x-text="selectedVisit?.danger_signs?.[q.k] ? 'YES' : 'NO'"></span>
+            </div>
+          </template>
+        </div>
+
+        <!-- Symptoms & Assessment Questions Asked -->
+        <div class="card">
+          <h3>Symptoms &amp; Follow-up Questions</h3>
+          <template x-for="(row, idx) in symptomSummaryForVisit(selectedVisit)" :key="idx">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #E2E8F0;gap:10px;">
+              <div>
+                <span class="muted" style="font-size:0.76rem;display:block;" x-text="row.section"></span>
+                <span x-text="row.label"></span>
+              </div>
+              <strong style="text-align:right;text-transform:capitalize;" x-text="row.value"></strong>
+            </div>
+          </template>
+        </div>
+
+        <!-- Fired Rules -->
+        <div class="card">
+          <h3 x-text="t('triage.why_title')"></h3>
+          <p class="muted" x-show="(selectedVisit?.fired_rules || []).length === 0">
+            No danger signs or severe rules fired during this assessment.
+          </p>
+          <template x-for="r in (selectedVisit?.fired_rules || [])" :key="r.rule_id">
+            <div style="padding:10px 0;border-bottom:1px solid #E2E8F0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <strong x-text="r.label"></strong>
+                <span class="badge" :class="'badge-' + r.level" x-text="r.rule_id"></span>
+              </div>
+              <div style="margin-top:4px;font-size:0.9rem;" x-text="r.suggestion"></div>
+            </div>
+          </template>
+        </div>
+
+        <!-- History Alerts -->
+        <div class="card" x-show="(selectedVisit?.history_alerts || []).length > 0" style="border-color:var(--yellow);">
+          <h3 x-text="t('triage.history_alerts')"></h3>
+          <template x-for="h in (selectedVisit?.history_alerts || [])" :key="h.rule_id">
+            <div class="alert-box alert-warn" style="margin-bottom:8px;">
+              <strong x-text="h.title"></strong>: <span x-text="h.message"></span>
+            </div>
+          </template>
+        </div>
+
+        <!-- Linked Referral -->
+        <div class="card" x-show="selectedVisitReferral">
+          <h3>Referral Note</h3>
+          <p style="margin:4px 0;">
+            <strong>Destination:</strong> <span x-text="selectedVisitReferral?.destination_facility"></span>
+            <span class="badge badge-neutral" style="margin-left:6px;" x-text="selectedVisitReferral?.urgency"></span>
+            <span class="badge badge-neutral" style="margin-left:4px;" x-text="selectedVisitReferral?.status"></span>
+          </p>
+          <p class="muted" style="margin:6px 0 0;" x-text="selectedVisitReferral?.summary_note"></p>
+        </div>
+      </section>
+
+      <!-- ==================== S-08: SYNC QUEUE ==================== -->
+      <section x-show="view === 'sync'">
+        <h1>Sync Status</h1>
+        <div class="card">
+          <p class="muted" style="margin-top:0;">
+            Connection: <strong x-text="online ? 'Online' : 'Offline'"></strong> ·
+            Pending: <strong x-text="pendingCount"></strong>
+          </p>
+          <div class="alert-box alert-warn" x-show="syncMessage" x-text="syncMessage"></div>
+          <button class="btn btn-primary" :disabled="!online || syncState === 'syncing'" @click="triggerSync()">
+            <span x-text="syncState === 'syncing' ? 'Syncing...' : 'Sync Now'"></span>
+          </button>
+        </div>
+
+        <div class="card">
+          <h3>Outbox Queue (Latest 50)</h3>
+          <p class="muted" x-show="outboxItems.length === 0">No records queued yet.</p>
+          <template x-for="item in outboxItems" :key="item.seq">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #E2E8F0;">
+              <div>
+                <strong style="text-transform:capitalize;" x-text="item.entity_type"></strong>
+                <div class="muted" style="font-size:0.8rem;" x-text="item.entity_id.slice(0, 13) + '...'"></div>
+                <div style="color:var(--red);font-size:0.8rem;" x-show="item.last_error" x-text="item.last_error"></div>
+              </div>
+              <span class="badge"
+                    :class="item.status === 'synced' ? 'badge-GREEN' : (item.status === 'error' ? 'badge-RED' : 'badge-YELLOW')"
+                    x-text="item.status"></span>
+            </div>
+          </template>
+        </div>
+      </section>
+
+      <!-- ==================== S-09: SETTINGS ==================== -->
+      <section x-show="view === 'settings'">
+        <h1>Settings &amp; Profile</h1>
+        <div class="card">
+          <p><strong>Name:</strong> <span x-text="session?.user?.full_name"></span></p>
+          <p><strong>Email:</strong> <span x-text="session?.user?.email"></span></p>
+          <p><strong>Facility:</strong> <span x-text="session?.facility?.name + ' (' + session?.facility?.code + ')'"></span></p>
+          <p><strong>Device Code:</strong> <span x-text="session?.user?.device_code"></span></p>
+          <p><strong>Active Rule Set:</strong> <span x-text="ruleSet?.version || '—'"></span></p>
+          <p><strong>Persistent Storage:</strong> <span x-text="storagePersisted ? 'Granted' : 'Standard Browser Quota'"></span></p>
+          <p><strong>Last Synced:</strong> <span x-text="session?.last_synced_at ? session.last_synced_at.slice(0, 19).replace('T', ' ') : 'Not synced yet'"></span></p>
+        </div>
+        <button class="btn btn-danger" @click="logout()">Sign Out</button>
+      </section>
+
+      <div class="disclaimer" x-text="t('app.disclaimer')"></div>
+      </div>
+    </main>
+
+    <!-- PERSISTENT NAVIGATION (Bottom bar on mobile, Left sidebar on desktop) -->
+    <nav class="bottom-nav">
+      <button type="button" class="nav-btn" :class="view === 'home' ? 'active' : ''" @click="navigate('home')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10a1 1 0 001 1h12a1 1 0 001-1V10"/>
+        </svg>
+        <span x-text="t('nav.home')"></span>
+      </button>
+      <button type="button" class="nav-btn" :class="['patients','register','patient_detail','wizard','result'].includes(view) ? 'active' : ''" @click="navigate('patients')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/>
+        </svg>
+        <span x-text="t('nav.patients')"></span>
+      </button>
+      <button type="button" class="nav-btn" :class="['history','visit_detail'].includes(view) ? 'active' : ''" @click="navigate('history')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+        </svg>
+        <span x-text="t('nav.history', 'History')"></span>
+      </button>
+      <button type="button" class="nav-btn" :class="view === 'sync' ? 'active' : ''" @click="navigate('sync')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 01-15.5 6.36L3 16"/><path d="M3 12a9 9 0 0115.5-6.36L21 8"/><path d="M21 3v5h-5"/><path d="M3 21v-5h5"/>
+        </svg>
+        <span x-text="t('nav.sync') + (pendingCount > 0 ? ' (' + pendingCount + ')' : '')"></span>
+      </button>
+      <button type="button" class="nav-btn" :class="view === 'settings' ? 'active' : ''" @click="navigate('settings')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h.01a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51h.01a1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v.01a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+        </svg>
+        <span x-text="t('nav.settings')"></span>
+      </button>
+    </nav>
+    </div>
+
+    <!-- LANGUAGE SWITCHER MODAL (EN / HA / PCM) -->
+    <div class="modal-backdrop" x-show="langModalOpen" @click.self="langModalOpen = false">
+      <div class="modal-card">
+        <h2 style="margin-bottom:6px;" x-text="t('lang.modal.title')"></h2>
+        <p class="muted" style="margin-top:0;margin-bottom:14px;" x-text="t('lang.modal.subtitle')"></p>
+        <template x-for="lang in languages" :key="lang.code">
+          <div class="lang-row"
+               :class="(lang.available ? 'clickable ' : '') + (locale === lang.code ? 'selected' : '')"
+               @click="lang.available && switchLanguage(lang.code)">
+            <div>
+              <strong x-text="lang.label"></strong>
+              <span class="muted mono" style="margin-left:6px;" x-text="lang.code.toUpperCase()"></span>
+            </div>
+            <span class="badge"
+                  :class="locale === lang.code ? 'badge-GREEN' : (lang.available ? 'badge-neutral' : 'badge-neutral')"
+                  :style="!lang.available ? 'opacity:0.65;' : ''"
+                  x-text="locale === lang.code ? '✓ ' + t('lang.active') : (lang.available ? t('lang.select', 'Switch') : t('lang.coming_soon'))"></span>
+          </div>
+        </template>
+        <button type="button" class="btn btn-secondary" style="margin-top:16px;" @click="langModalOpen = false" x-text="t('common.close', 'Close')"></button>
+      </div>
+    </div>
+
+    <!-- DUPLICATE PATIENT WARNING MODAL (SHOULD) -->
+    <div class="modal-backdrop" x-show="showDuplicateModal" @click.self="showDuplicateModal = false">
+      <div class="modal-card">
+        <h2>Possible Duplicate Patient</h2>
+        <p class="muted">A similar patient already exists in this village on this device:</p>
+        <template x-for="m in duplicateMatches" :key="m.id">
+          <div class="card" style="padding:10px;">
+            <strong x-text="m.full_name"></strong> (<span x-text="m.patient_number"></span>)<br>
+            <span class="muted">Caregiver: <span x-text="m.caregiver_name || '—'"></span></span>
+            <button class="btn btn-secondary" style="margin-top:8px;" @click="showDuplicateModal = false; openPatientDetail(m.id)">
+              Use Existing Patient
+            </button>
+          </div>
+        </template>
+        <button class="btn btn-primary" @click="submitPatient(true)">Register as New Patient Anyway</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
